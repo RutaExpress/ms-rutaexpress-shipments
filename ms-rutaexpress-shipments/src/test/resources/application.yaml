@@ -1,0 +1,11 @@
+# configuración solo para los tests: reemplaza a la de main y no se conecta a Oracle
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: none
+    generate-ddl: false
+    database-platform: org.hibernate.dialect.OracleDialect
+    properties:
+      hibernate:
+        boot:
+          allow_jdbc_metadata_access: false   # no pedir datos a la base al arrancar

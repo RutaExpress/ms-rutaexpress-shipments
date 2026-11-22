@@ -26,7 +26,7 @@ src/main/java/com/rutaexpress/shipments/
 ```
 
 
-## Reglas de estado (caso, sección 4.3)
+## Reglas de estado 
 | Desde | Puede pasar a |
 |---|---|
 | CREADO | ACEPTADO, CANCELADO |
@@ -38,5 +38,5 @@ src/main/java/com/rutaexpress/shipments/
 ## Tests
 ```
 cd ms-rutaexpress-shipments
-mvnw.cmd test
+mvnw.cmd test 
 ```
