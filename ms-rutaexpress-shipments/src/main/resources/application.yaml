@@ -5,12 +5,13 @@ spring:
   application:
     name: ms-rutaexpress-shipments
 
-  # Oracle (local: contenedor del docker-compose de este proyecto, puerto 1522)
+  # Oracle (local: contenedor del compose, puerto 1522)
   datasource:
     driver-class-name: oracle.jdbc.OracleDriver
     url: ${SPRING_DATASOURCE_URL:jdbc:oracle:thin:@localhost:1522/ORCLPDB1}
     username: ${SPRING_DATASOURCE_USERNAME:SHIPMENTS_USER}
-    password: ${SPRING_DATASOURCE_PASSWORD:ShipmentsPass2026!}
+    # secreto: sin valor por defecto (convención); va en el .env
+    password: ${SPRING_DATASOURCE_PASSWORD}
     hikari:
       maximum-pool-size: ${HIKARI_MAX_POOL:10}
       minimum-idle: ${HIKARI_MIN_IDLE:2}
@@ -20,19 +21,22 @@ spring:
   jpa:
     database-platform: org.hibernate.dialect.OracleDialect
     hibernate:
-      ddl-auto: ${SPRING_JPA_DDL_AUTO:update}   # update agrega las columnas nuevas sin borrar datos
+      ddl-auto: ${SPRING_JPA_DDL_AUTO:update}   # update crea o agrega columnas sin borrar datos
     show-sql: false
 
-  # RabbitMQ (productor). Clúster: nodos separados por coma (ej: 10.0.1.20:5672,10.0.1.20:5673)
+  # RabbitMQ (productor de comandos). Clúster: nodos separados por coma (ej: 10.0.1.20:5672,10.0.1.20:5673)
   rabbitmq:
-    addresses: ${RABBITMQ_ADDRESSES:localhost:5672}
-    username: ${RABBITMQ_USER:guest}
-    password: ${RABBITMQ_PASSWORD:guest}
-    virtual-host: ${RABBITMQ_VHOST:/}
+    addresses: ${RABBITMQ_ADDRESSES:localhost:5672,localhost:5673}
+    username: ${RABBITMQ_USER:rx-shipments}
+    # secreto: sin valor por defecto (convención); va en el .env
+    password: ${RABBITMQ_PASSWORD}
+    virtual-host: ${RABBITMQ_VHOST:rutaexpress}
 
-logging:
-  level:
-    root: INFO
-    com.rutaexpress.shipments: INFO
-  file:
-    name: logs/shipments.log
+  # Kafka (productor de eventos): los 3 brokers del compose de rutaexpress-infra
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092,localhost:9093,localhost:9094}
+    producer:
+      acks: all                 # se confirma cuando las réplicas en sincronía tienen el evento
+      properties:
+        enable.idempotence: true   # un reintento no duplica el evento
+        max.block.ms: 5000         # si Kafka no responde, falla en 5 s en vez de colgar la petición 60 s
