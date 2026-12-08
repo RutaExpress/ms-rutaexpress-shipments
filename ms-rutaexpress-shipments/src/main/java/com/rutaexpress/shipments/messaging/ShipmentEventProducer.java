@@ -1,10 +1,12 @@
 package com.rutaexpress.shipments.messaging;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.UUID;
 
+import org.apache.kafka.clients.producer.ProducerRecord;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
 
@@ -51,11 +53,19 @@ public class ShipmentEventProducer {
         send(KafkaTopics.AUDIT_TIMELINE, auditEventId, auditoria);
     }
 
-    // send (enviar): JSON como texto; si Kafka falla se registra y la operación sigue (el envío ya está en Oracle)
-    private void send(String topico, String key, Object evento) {
+    // send (enviar): JSON como texto + headers de trazabilidad; si Kafka falla se registra y la operación sigue
+    private void send(String topico, String key, EventEnvelope<?> evento) {
         try {
             String json = objectMapper.writeValueAsString(evento);
-            kafkaTemplate.send(topico, key, json).whenComplete((resultado, error) -> {
+            ProducerRecord<String, String> registro = new ProducerRecord<>(topico, key, json);
+            addHeader(registro, KafkaTopics.HEADER_TRACE_ID, evento.traceId());
+            addHeader(registro, KafkaTopics.HEADER_EVENT_ID, evento.eventId());
+            addHeader(registro, KafkaTopics.HEADER_EVENT_VERSION, KafkaTopics.EVENT_VERSION);
+            addHeader(registro, KafkaTopics.HEADER_CORRELATION_ID, evento.correlationId());
+            addHeader(registro, KafkaTopics.HEADER_EVENT_TYPE, evento.type());
+            addHeader(registro, KafkaTopics.HEADER_SOURCE, KafkaTopics.SOURCE);
+            addHeader(registro, KafkaTopics.HEADER_CONTENT_TYPE, KafkaTopics.CONTENT_TYPE);
+            kafkaTemplate.send(registro).whenComplete((resultado, error) -> {
                 if (error != null) {
                     log.error("[KAFKA-FALLIDO] topico={} key={} motivo={}", topico, key, error.getMessage());
                 } else {
@@ -66,6 +76,11 @@ public class ShipmentEventProducer {
         } catch (RuntimeException e) {
             log.error("[KAFKA-FALLIDO] topico={} key={} motivo={}", topico, key, e.getMessage());
         }
+    }
+
+    // addHeader (agregar encabezado): Kafka guarda los headers como bytes; se escriben en UTF-8
+    private void addHeader(ProducerRecord<String, String> registro, String nombre, String valor) {
+        registro.headers().add(nombre, valor.getBytes(StandardCharsets.UTF_8));
     }
 
     // toInstant (a instante): la fecha local del envío pasada a UTC, como pide el contrato con report y audit
